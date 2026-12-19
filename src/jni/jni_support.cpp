@@ -43,7 +43,7 @@
 #if !defined(_GLIBCXX_RELEASE) || _GLIBCXX_RELEASE > 8
 #include <filesystem>
 #endif
-#include "fake_looper.h"
+#include "../fake_looper.h"
 
 void JniSupport::registerJniClasses() {
     vm.registerClass<File>();
