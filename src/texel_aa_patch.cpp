@@ -1,3 +1,4 @@
+#include "win_compat.h"
 #include "texel_aa_patch.h"
 
 #include <mcpelauncher/linker.h>
@@ -17,7 +18,7 @@ void TexelAAPatch::install(void *handle) {
                 return;
             }
             ptr[i + 0x24] = 0xB8;  // mov eax, lamda_addr
-            (void *&)ptr[i + 0x24 + 1] = (void *)+[] { return true; };
+            (void *&)ptr[i + 0x24 + 1] = HOSTFN +[] { return true; };
             ptr[i + 0x24 + 5] = 0x90;  // nop
             break;
         }

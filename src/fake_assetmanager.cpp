@@ -1,3 +1,4 @@
+#include "win_compat.h"
 #include <cstdio>
 #include <cstring>
 #include <cerrno>
@@ -190,23 +191,23 @@ const char *AAssetDir_getNextFileName(AAssetDir *assetDir) {
 
 void FakeAssetManager::initHybrisHooks(std::unordered_map<std::string, void *> &syms) {
     using namespace fake_assetmanager;
-    syms["AAssetManager_fromJava"] = (void *)AAssetManager_fromJava;
-    syms["AAssetManager_open"] = (void *)AAssetManager_open;
-    syms["AAssetManager_openDir"] = (void *)AAssetManager_openDir;
-    syms["AAsset_close"] = (void *)AAsset_close;
-    syms["AAsset_isAllocated"] = (void *)AAsset_isAllocated;
-    syms["AAsset_read"] = (void *)AAsset_read;
-    syms["AAsset_openFileDescriptor64"] = (void *)+[]() -> int {
+    syms["AAssetManager_fromJava"] = HOSTFN AAssetManager_fromJava;
+    syms["AAssetManager_open"] = HOSTFN AAssetManager_open;
+    syms["AAssetManager_openDir"] = HOSTFN AAssetManager_openDir;
+    syms["AAsset_close"] = HOSTFN AAsset_close;
+    syms["AAsset_isAllocated"] = HOSTFN AAsset_isAllocated;
+    syms["AAsset_read"] = HOSTFN AAsset_read;
+    syms["AAsset_openFileDescriptor64"] = HOSTFN +[]() -> int {
         return -1;
     };
-    syms["AAsset_seek64"] = (void *)AAsset_seek64;
-    syms["AAsset_seek"] = (void *)AAsset_seek;
-    syms["AAsset_getLength64"] = (void *)AAsset_getLength64;
-    syms["AAsset_getLength"] = (void *)AAsset_getLength;
-    syms["AAsset_getRemainingLength64"] = (void *)AAsset_getRemainingLength64;
-    syms["AAsset_getRemainingLength"] = (void *)AAsset_getRemainingLength;
-    syms["AAsset_getBuffer"] = (void *)AAsset_getBuffer;
-    syms["AAssetDir_close"] = (void *)AAssetDir_close;
-    syms["AAssetDir_rewind"] = (void *)AAssetDir_rewind;
-    syms["AAssetDir_getNextFileName"] = (void *)AAssetDir_getNextFileName;
+    syms["AAsset_seek64"] = HOSTFN AAsset_seek64;
+    syms["AAsset_seek"] = HOSTFN AAsset_seek;
+    syms["AAsset_getLength64"] = HOSTFN AAsset_getLength64;
+    syms["AAsset_getLength"] = HOSTFN AAsset_getLength;
+    syms["AAsset_getRemainingLength64"] = HOSTFN AAsset_getRemainingLength64;
+    syms["AAsset_getRemainingLength"] = HOSTFN AAsset_getRemainingLength;
+    syms["AAsset_getBuffer"] = HOSTFN AAsset_getBuffer;
+    syms["AAssetDir_close"] = HOSTFN AAssetDir_close;
+    syms["AAssetDir_rewind"] = HOSTFN AAssetDir_rewind;
+    syms["AAssetDir_getNextFileName"] = HOSTFN AAssetDir_getNextFileName;
 }

@@ -1,5 +1,8 @@
+#include "win_compat.h"
 #include <log.h>
+#ifndef _WIN32
 #include <dlfcn.h>
+#endif
 #include <game_window_manager.h>
 #include <argparser.h>
 #include <mcpelauncher/minecraft_utils.h>
@@ -82,7 +85,7 @@ class SmartStub<names, std::integer_sequence<size_t, I...>> {
 public:
     template <size_t i>
     static int Add(std::unordered_map<std::string, void*>& android_syms) {
-        android_syms.insert({names[i], (void*)+[]() { Log::warn("Main", "Android stub %s called", names[i]); }});
+        android_syms.insert({names[i], HOSTFN +[]() { Log::warn("Main", "Android stub %s called", names[i]); }});
         return 0;
     }
     static void AddAll(std::unordered_map<std::string, void*>& android_syms) {

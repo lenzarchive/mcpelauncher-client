@@ -1,3 +1,4 @@
+#include "win_compat.h"
 #include "fake_egl.h"
 #include "gl_core_patch.h"
 #include "settings.h"
@@ -11,6 +12,9 @@
 #include <cstring>
 #include <game_window.h>
 #include <mcpelauncher/linker.h>
+#ifdef _WIN32
+#include <mcpelauncher/win32_gl.h>
+#endif
 #ifdef USE_ARMHF_SUPPORT
 #include "armhf_support.h"
 #endif
@@ -145,7 +149,18 @@ void *eglGetProcAddress(const char *name) {
     auto it = hostProcOverrides.find(name);
     if(it != hostProcOverrides.end())
         return it->second;
-    return hostProcAddrFn(name);
+    void *host = hostProcAddrFn(name);
+#ifdef _WIN32
+    if(host != nullptr) {
+        const char *sig = win32gl::signatureFor(name);
+        if(sig == nullptr) {
+            Log::error("FakeEGL", "No ABI signature for GL function %s", name);
+            return nullptr;
+        }
+        host = win32gl::wrapFunction(host, sig);
+    }
+#endif
+    return host;
 }
 
 }  // namespace fake_egl
@@ -164,25 +179,25 @@ void FakeEGL::addSwapBuffersCallback(void *user, void (*callback)(void *user, EG
 
 void FakeEGL::installLibrary() {
     std::unordered_map<std::string, void *> syms;
-    syms["eglInitialize"] = (void *)fake_egl::eglInitialize;
-    syms["eglTerminate"] = (void *)fake_egl::eglTerminate;
-    syms["eglGetError"] = (void *)fake_egl::eglGetError;
-    syms["eglQueryString"] = (void *)fake_egl::eglQueryString;
-    syms["eglGetDisplay"] = (void *)fake_egl::eglGetDisplay;
-    syms["eglGetCurrentDisplay"] = (void *)fake_egl::eglGetCurrentDisplay;
-    syms["eglGetCurrentContext"] = (void *)fake_egl::eglGetCurrentContext;
-    syms["eglChooseConfig"] = (void *)fake_egl::eglChooseConfig;
-    syms["eglGetConfigAttrib"] = (void *)fake_egl::eglGetConfigAttrib;
-    syms["eglCreateWindowSurface"] = (void *)fake_egl::eglCreateWindowSurface;
-    syms["eglDestroySurface"] = (void *)fake_egl::eglDestroySurface;
-    syms["eglCreateContext"] = (void *)fake_egl::eglCreateContext;
-    syms["eglDestroyContext"] = (void *)fake_egl::eglDestroyContext;
-    syms["eglMakeCurrent"] = (void *)fake_egl::eglMakeCurrent;
-    syms["eglSwapBuffers"] = (void *)fake_egl::eglSwapBuffers;
-    syms["eglSwapInterval"] = (void *)fake_egl::eglSwapInterval;
-    syms["eglQuerySurface"] = (void *)fake_egl::eglQuerySurface;
-    syms["eglGetProcAddress"] = (void *)fake_egl::eglGetProcAddress;
-    syms["eglWaitClient"] = (void *)+[]() -> EGLBoolean {
+    syms["eglInitialize"] = HOSTFN fake_egl::eglInitialize;
+    syms["eglTerminate"] = HOSTFN fake_egl::eglTerminate;
+    syms["eglGetError"] = HOSTFN fake_egl::eglGetError;
+    syms["eglQueryString"] = HOSTFN fake_egl::eglQueryString;
+    syms["eglGetDisplay"] = HOSTFN fake_egl::eglGetDisplay;
+    syms["eglGetCurrentDisplay"] = HOSTFN fake_egl::eglGetCurrentDisplay;
+    syms["eglGetCurrentContext"] = HOSTFN fake_egl::eglGetCurrentContext;
+    syms["eglChooseConfig"] = HOSTFN fake_egl::eglChooseConfig;
+    syms["eglGetConfigAttrib"] = HOSTFN fake_egl::eglGetConfigAttrib;
+    syms["eglCreateWindowSurface"] = HOSTFN fake_egl::eglCreateWindowSurface;
+    syms["eglDestroySurface"] = HOSTFN fake_egl::eglDestroySurface;
+    syms["eglCreateContext"] = HOSTFN fake_egl::eglCreateContext;
+    syms["eglDestroyContext"] = HOSTFN fake_egl::eglDestroyContext;
+    syms["eglMakeCurrent"] = HOSTFN fake_egl::eglMakeCurrent;
+    syms["eglSwapBuffers"] = HOSTFN fake_egl::eglSwapBuffers;
+    syms["eglSwapInterval"] = HOSTFN fake_egl::eglSwapInterval;
+    syms["eglQuerySurface"] = HOSTFN fake_egl::eglQuerySurface;
+    syms["eglGetProcAddress"] = HOSTFN fake_egl::eglGetProcAddress;
+    syms["eglWaitClient"] = HOSTFN +[]() -> EGLBoolean {
         return EGL_TRUE;
     };
     linker::load_library("libEGL.so", syms);
@@ -192,7 +207,7 @@ void FakeEGL::setupGLOverrides() {
 #ifdef USE_ARMHF_SUPPORT
     ArmhfSupport::install(fake_egl::hostProcOverrides);
 #endif
-    // fake_egl::hostProcOverrides["glViewport"] = (void *)+[](int x,
+    // fake_egl::hostProcOverrides["glViewport"] = HOSTFN +[](int x,
     // int y,
     // int width,
     // int height) {
@@ -207,12 +222,12 @@ void FakeEGL::setupGLOverrides() {
     fake_egl::hostProcOverrides["glDrawArraysInstancedOES"] = nullptr;
     fake_egl::hostProcOverrides["glVertexAttribDivisorOES"] = nullptr;
     // MESA 23.1 blackscreen Workaround End
-    fake_egl::hostProcOverrides["glInvalidateFramebuffer"] = (void *)+[]() {};  // Stub for a NVIDIA bug
+    fake_egl::hostProcOverrides["glInvalidateFramebuffer"] = HOSTFN +[]() {};  // Stub for a NVIDIA bug
     if(FakeEGL::enableTexturePatch) {
         // Minecraft Intel/Amd Texture Bug 1.16.210-1.17.2 and beyond
         // This patch reduces the visual glitch of blocks, does not work with high resolution textures
         // TODO improve Bugdetection
-        fake_egl::hostProcOverrides["glTexSubImage2D"] = (void *)+[](unsigned int target, int level, int xoffset, int yoffset, int width, int height, unsigned int format, unsigned int type, const void *data) {
+        fake_egl::hostProcOverrides["glTexSubImage2D"] = HOSTFN +[](unsigned int target, int level, int xoffset, int yoffset, int width, int height, unsigned int format, unsigned int type, const void *data) {
             if(width == 1024 && height == 1024) {
                 size_t z = 0;
                 for(long long y = 0; y < height; ++y) {

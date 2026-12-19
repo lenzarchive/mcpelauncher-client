@@ -11,6 +11,11 @@ add_executable(mcpelauncher-client src/main.cpp src/main.h src/window_callbacks.
 target_link_libraries(mcpelauncher-client logger properties-parser mcpelauncher-core gamewindow filepicker msa-daemon-client daemon-server-utils cll-telemetry argparser baron android-support-headers libc-shim mcpelauncher-apkinfo ${CURL_LIBRARIES})
 target_include_directories(mcpelauncher-client PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/build_info/ ${CURL_INCLUDE_DIRS})
 
+if (WIN32)
+    target_sources(mcpelauncher-client PRIVATE src/win_util.cpp src/win_util.h)
+    target_link_libraries(mcpelauncher-client ws2_32 shell32)
+endif()
+
 option(NO_OPENSSL "disable openssl code" OFF)
 if (NO_OPENSSL)
     target_compile_definitions(mcpelauncher-client PRIVATE NO_OPENSSL)

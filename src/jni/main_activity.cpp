@@ -2,7 +2,9 @@
 #include "../settings.h"
 
 #include <unistd.h>
-#ifdef __FreeBSD__
+#ifdef _WIN32
+#include "../win_util.h"
+#elif defined(__FreeBSD__)
 #include <sys/sysctl.h>
 #include <sys/user.h>
 #include <sys/vmmeter.h>
@@ -73,7 +75,9 @@ FakeJni::JLong MainActivity::getUsedMemory() {
 }
 
 FakeJni::JLong MainActivity::getFreeMemory() {
-#ifdef __APPLE__
+#ifdef _WIN32
+    return (FakeJni::JLong)win_util::freeMemory();
+#elif defined(__APPLE__)
     uint64_t page_size;
     size_t len = sizeof(page_size);
     sysctlbyname("hw.pagesize", &page_size, &len, NULL, 0);
@@ -107,7 +111,9 @@ FakeJni::JLong MainActivity::getFreeMemory() {
 }
 
 FakeJni::JLong MainActivity::getTotalMemory() {
-#ifdef __APPLE__
+#ifdef _WIN32
+    return (FakeJni::JLong)win_util::totalMemory();
+#elif defined(__APPLE__)
     uint64_t memsize;
     size_t len = sizeof(memsize);
     sysctlbyname("hw.memsize", &memsize, &len, NULL, 0);
@@ -177,6 +183,10 @@ void MainActivity::requestIntegrityToken(std::shared_ptr<FakeJni::JString> str) 
 }
 
 void MainActivity::launchUri(std::shared_ptr<FakeJni::JString> url) {
+#ifdef _WIN32
+    win_util::openUri(url->asStdString());
+    return;
+#else
     int pid;
     if((pid = fork())) {
     } else {
@@ -187,6 +197,7 @@ void MainActivity::launchUri(std::shared_ptr<FakeJni::JString> url) {
 #endif
         _Exit(0);
     }
+#endif
 }
 
 void MainActivity::setClipboard(std::shared_ptr<FakeJni::JString> tocopy) {
@@ -194,6 +205,9 @@ void MainActivity::setClipboard(std::shared_ptr<FakeJni::JString> tocopy) {
 }
 
 void MainActivity::share(std::shared_ptr<FakeJni::JString> title, std::shared_ptr<FakeJni::JString> string, std::shared_ptr<FakeJni::JString> url) {
+#ifdef _WIN32
+    return;
+#endif
     if((title->asStdString().find("\"") == std::string::npos) && (title->asStdString().find("\\") == std::string::npos) && (string->asStdString().find("\"") == std::string::npos) && (string->asStdString().find("\\") == std::string::npos)) {
         int pid;
         if((pid = fork())) {

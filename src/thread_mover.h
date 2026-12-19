@@ -4,6 +4,7 @@
 #include <atomic>
 #include <future>
 #include <thread>
+#include "win_compat.h"
 
 class ThreadMover {
 private:
@@ -14,7 +15,7 @@ private:
     std::atomic_bool main_thread_started = false;
 
     struct main_thread_info {
-        void *(*main_thread_fn)(void *);
+        void *(SYSV_FN *main_thread_fn)(void *);
         void *main_thread_arg;
     };
 

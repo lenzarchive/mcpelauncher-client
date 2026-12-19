@@ -4,7 +4,12 @@
 #include <curl/curl.h>
 #include <thread>
 #include <unistd.h>
+#ifdef _WIN32
+#include <winsock2.h>
+#define poll(fds, n, t) WSAPoll(fds, n, t)
+#else
 #include <poll.h>
+#endif
 
 #if defined(CURLWS_TEXT) && defined(CURLWS_BINARY)
 #define ENABLE_WEBSOCKETS

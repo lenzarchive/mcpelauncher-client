@@ -1,3 +1,4 @@
+#include "win_compat.h"
 #include "fake_looper.h"
 #include "main.h"
 #include "shader_error_patch.h"
@@ -6,7 +7,12 @@
 #include "core_patches.h"
 #include "fake_egl.h"
 
+#ifdef _WIN32
+#include <winsock2.h>
+#define poll(fds, n, t) WSAPoll(fds, n, t)
+#else
 #include <sys/poll.h>
+#endif
 
 #include <game_window_manager.h>
 #include <log.h>
@@ -25,7 +31,7 @@ void FakeLooper::initWindow() {
 }
 
 void FakeLooper::initHybrisHooks(std::unordered_map<std::string, void *> &syms) {
-    syms["ALooper_prepare"] = (void *)+[]() {
+    syms["ALooper_prepare"] = HOSTFN +[]() {
         if(currentLooper && currentLooper->prepared)
             throw std::runtime_error("Looper already prepared");
         if(!currentLooper) {
@@ -36,16 +42,16 @@ void FakeLooper::initHybrisHooks(std::unordered_map<std::string, void *> &syms) 
         currentLooper->prepare();
         return (ALooper *)(void *)currentLooper.get();
     };
-    syms["ALooper_addFd"] = (void *)+[](ALooper *looper, int fd, int ident, int events, ALooper_callbackFunc callback, void *data) {
+    syms["ALooper_addFd"] = HOSTFN +[](ALooper *looper, int fd, int ident, int events, ALooper_callbackFunc callback, void *data) {
         return ((FakeLooper *)(void *)looper)->addFd(fd, ident, events, callback, data);
     };
-    syms["ALooper_pollAll"] = (void *)+[](int timeoutMillis, int *outFd, int *outEvents, void **outData) {
+    syms["ALooper_pollAll"] = HOSTFN +[](int timeoutMillis, int *outFd, int *outEvents, void **outData) {
         return currentLooper->pollAll(timeoutMillis, outFd, outEvents, outData);
     };
-    syms["ALooper_pollOnce"] = (void *)+[](int timeoutMillis, int *outFd, int *outEvents, void **outData) {
+    syms["ALooper_pollOnce"] = HOSTFN +[](int timeoutMillis, int *outFd, int *outEvents, void **outData) {
         return currentLooper->pollAll(timeoutMillis, outFd, outEvents, outData);
     };
-    syms["ALooper_forThread"] = (void *)+[]() {
+    syms["ALooper_forThread"] = HOSTFN +[]() {
         if(!currentLooper) {
             currentLooper = std::make_unique<FakeLooper>();
         }
@@ -53,11 +59,11 @@ void FakeLooper::initHybrisHooks(std::unordered_map<std::string, void *> &syms) 
     };
 
 
-    syms["AInputQueue_attachLooper"] = (void *)+[](AInputQueue *queue, ALooper *looper, int ident, ALooper_callbackFunc callback, void *data) {
+    syms["AInputQueue_attachLooper"] = HOSTFN +[](AInputQueue *queue, ALooper *looper, int ident, ALooper_callbackFunc callback, void *data) {
         ((FakeLooper *)(void *)looper)->attachInputQueue(ident, callback, data);
     };
 
-    syms["ANativeActivity_finish"] = (void *)+[](ANativeActivity *native) {
+    syms["ANativeActivity_finish"] = HOSTFN +[](ANativeActivity *native) {
         FakeJni::JniEnvContext ctx(*(FakeJni::Jvm *)native->vm);
         auto activity = std::dynamic_pointer_cast<MainActivity>(ctx.getJniEnv().resolveReference(native->clazz));
         activity->quitCallback();

@@ -1,3 +1,4 @@
+#include "win_compat.h"
 #include "fake_inputqueue.h"
 
 #include <stdexcept>
@@ -24,60 +25,60 @@ static float _AMotionEvent_getAxisValue(const AInputEvent *event, int32_t axis, 
 
 
 void FakeInputQueue::initHybrisHooks(std::unordered_map<std::string, void *> &syms) {
-    syms["AInputQueue_getEvent"] = (void *)+[](AInputQueue *queue, AInputEvent **outEvent) {
+    syms["AInputQueue_getEvent"] = HOSTFN +[](AInputQueue *queue, AInputEvent **outEvent) {
         return ((FakeInputQueue *)(void *)queue)->getEvent((FakeInputEvent **)(void **)outEvent);
     };
-    syms["AInputQueue_finishEvent"] = (void *)+[](AInputQueue *queue, AInputEvent *event, int handled) {
+    syms["AInputQueue_finishEvent"] = HOSTFN +[](AInputQueue *queue, AInputEvent *event, int handled) {
         ((FakeInputQueue *)(void *)queue)->finishEvent((FakeInputEvent *)(void *)event);
     };
-    syms["AInputQueue_preDispatchEvent"] = (void *)+[]() {
+    syms["AInputQueue_preDispatchEvent"] = HOSTFN +[]() {
         return 0;
     };
-    syms["AInputEvent_getSource"] = (void *)+[](const AInputEvent *event) {
+    syms["AInputEvent_getSource"] = HOSTFN +[](const AInputEvent *event) {
         return ((const FakeInputEvent *)(const void *)event)->source;
     };
-    syms["AInputEvent_getType"] = (void *)+[](const AInputEvent *event) {
+    syms["AInputEvent_getType"] = HOSTFN +[](const AInputEvent *event) {
         return ((const FakeInputEvent *)(const void *)event)->type;
     };
-    syms["AInputEvent_getDeviceId"] = (void *)+[](const AInputEvent *event) {
+    syms["AInputEvent_getDeviceId"] = HOSTFN +[](const AInputEvent *event) {
         return ((const FakeInputEvent *)(const void *)event)->deviceId;
     };
-    syms["AKeyEvent_getAction"] = (void *)+[](const AInputEvent *event) {
+    syms["AKeyEvent_getAction"] = HOSTFN +[](const AInputEvent *event) {
         return ((const FakeKeyEvent *)(const void *)event)->action;
     };
-    syms["AKeyEvent_getKeyCode"] = (void *)+[](const AInputEvent *event) {
+    syms["AKeyEvent_getKeyCode"] = HOSTFN +[](const AInputEvent *event) {
         return ((const FakeKeyEvent *)(const void *)event)->keyCode;
     };
-    syms["AKeyEvent_getRepeatCount"] = (void *)+[](const AInputEvent *event) {
+    syms["AKeyEvent_getRepeatCount"] = HOSTFN +[](const AInputEvent *event) {
         return (int32_t)0;
     };
-    syms["AKeyEvent_getMetaState"] = (void *)+[](const AInputEvent *event) {
+    syms["AKeyEvent_getMetaState"] = HOSTFN +[](const AInputEvent *event) {
         return ((const FakeKeyEvent *)(const void *)event)->metaState;
     };
-    syms["AMotionEvent_getAction"] = (void *)+[](const AInputEvent *event) {
+    syms["AMotionEvent_getAction"] = HOSTFN +[](const AInputEvent *event) {
         return ((const FakeMotionEvent *)(const void *)event)->action;
     };
-    syms["AMotionEvent_getPointerCount"] = (void *)+[](const AInputEvent *event) {
+    syms["AMotionEvent_getPointerCount"] = HOSTFN +[](const AInputEvent *event) {
         return 1;
     };
-    syms["AMotionEvent_getButtonState"] = (void *)+[](const AInputEvent *event) {
+    syms["AMotionEvent_getButtonState"] = HOSTFN +[](const AInputEvent *event) {
         if(((const FakeMotionEvent *)(const void *)event)->btn)
             return ((const FakeMotionEvent *)(const void *)event)->btn;
         return 0;
     };
-    syms["AMotionEvent_getPointerId"] = (void *)+[](const AInputEvent *event) {
+    syms["AMotionEvent_getPointerId"] = HOSTFN +[](const AInputEvent *event) {
         return ((const FakeMotionEvent *)(const void *)event)->pointerId;
     };
     
-    syms["AMotionEvent_getHistorySize"] = (void *)+[](const AInputEvent *event) {
+    syms["AMotionEvent_getHistorySize"] = HOSTFN +[](const AInputEvent *event) {
         return 0;
     };
 
-    syms["AMotionEvent_getX"] = reinterpret_cast<void *>(ARMHFREWRITE(_AMotionEvent_getX));
-    syms["AMotionEvent_getY"] = reinterpret_cast<void *>(ARMHFREWRITE(_AMotionEvent_getY));
-    syms["AMotionEvent_getRawX"] = reinterpret_cast<void *>(ARMHFREWRITE(_AMotionEvent_getX));
-    syms["AMotionEvent_getRawY"] = reinterpret_cast<void *>(ARMHFREWRITE(_AMotionEvent_getY));
-    syms["AMotionEvent_getAxisValue"] = reinterpret_cast<void *>(ARMHFREWRITE(_AMotionEvent_getAxisValue));
+    syms["AMotionEvent_getX"] = HOSTFN ARMHFREWRITE(_AMotionEvent_getX);
+    syms["AMotionEvent_getY"] = HOSTFN ARMHFREWRITE(_AMotionEvent_getY);
+    syms["AMotionEvent_getRawX"] = HOSTFN ARMHFREWRITE(_AMotionEvent_getX);
+    syms["AMotionEvent_getRawY"] = HOSTFN ARMHFREWRITE(_AMotionEvent_getY);
+    syms["AMotionEvent_getAxisValue"] = HOSTFN ARMHFREWRITE(_AMotionEvent_getAxisValue);
 }
 
 int FakeInputQueue::getEvent(FakeInputEvent **event) {
