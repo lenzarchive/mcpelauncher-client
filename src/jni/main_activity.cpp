@@ -43,7 +43,9 @@ FakeJni::JInt MainActivity::getPlatformDpi() {
 }
 
 FakeJni::JLong MainActivity::getUsedMemory() {
-#ifdef __APPLE__
+#ifdef _WIN32
+    return (FakeJni::JLong)(win_util::totalMemory() - win_util::freeMemory());
+#elif defined(__APPLE__)
     uint64_t page_size;
     size_t len = sizeof(page_size);
     sysctlbyname("hw.pagesize", &page_size, &len, NULL, 0);
@@ -205,9 +207,7 @@ void MainActivity::setClipboard(std::shared_ptr<FakeJni::JString> tocopy) {
 }
 
 void MainActivity::share(std::shared_ptr<FakeJni::JString> title, std::shared_ptr<FakeJni::JString> string, std::shared_ptr<FakeJni::JString> url) {
-#ifdef _WIN32
-    return;
-#endif
+#ifndef _WIN32
     if((title->asStdString().find("\"") == std::string::npos) && (title->asStdString().find("\\") == std::string::npos) && (string->asStdString().find("\"") == std::string::npos) && (string->asStdString().find("\\") == std::string::npos)) {
         int pid;
         if((pid = fork())) {
@@ -220,6 +220,7 @@ void MainActivity::share(std::shared_ptr<FakeJni::JString> title, std::shared_pt
             _Exit(0);
         }
     }
+#endif
 }
 
 void MainActivity::shareFile(std::shared_ptr<FakeJni::JString> title, std::shared_ptr<FakeJni::JString> string, std::shared_ptr<FakeJni::JString> path) {
