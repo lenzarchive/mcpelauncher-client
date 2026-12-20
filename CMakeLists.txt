@@ -14,6 +14,7 @@ target_include_directories(mcpelauncher-client PRIVATE ${CMAKE_CURRENT_BINARY_DI
 if (WIN32)
     target_sources(mcpelauncher-client PRIVATE src/win_util.cpp src/win_util.h)
     target_link_libraries(mcpelauncher-client ws2_32 shell32)
+    target_link_options(mcpelauncher-client PRIVATE "SHELL:-Xlinker --stack -Xlinker 8388608,8388608")
 endif()
 
 option(NO_OPENSSL "disable openssl code" OFF)
