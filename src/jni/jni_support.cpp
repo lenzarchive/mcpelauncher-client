@@ -35,6 +35,9 @@
 #include "../settings.h"
 #include "../main.h"
 #include <thread>
+#ifdef _WIN32
+#include <mcpelauncher/win32_jni.h>
+#endif
 #include <iostream>
 #include <fstream>
 #include <sys/stat.h>
@@ -227,13 +230,21 @@ void JniSupport::registerNatives(std::shared_ptr<FakeJni::JClass const> clazz,
         throw std::runtime_error("RegisterNatives failed");
 }
 
+#ifdef _WIN32
+static void *jniLibDlsym(void *handle, const char *name) {
+    return win32jni::wrapJniSymbol(name, linker::dlsym(handle, name));
+}
+#else
+#define jniLibDlsym linker::dlsym
+#endif
+
 void JniSupport::startGame(ANativeActivity_createFunc* activityOnCreate, void* game,
                            void* stbiLoadFromMemory, void* stbiImageFree) {
     FakeJni::LocalFrame frame(vm);
 
-    vm.attachLibrary("libfmod.so", "", {linker::dlopen, linker::dlsym, linker::dlclose_unlocked});
-    vm.attachLibrary("libminecraftpe.so", "", {linker::dlopen, linker::dlsym, linker::dlclose_unlocked});
-    vm.attachLibrary("libPlayFabMultiplayer.so", "", {linker::dlopen, linker::dlsym, linker::dlclose_unlocked});
+    vm.attachLibrary("libfmod.so", "", {linker::dlopen, jniLibDlsym, linker::dlclose_unlocked});
+    vm.attachLibrary("libminecraftpe.so", "", {linker::dlopen, jniLibDlsym, linker::dlclose_unlocked});
+    vm.attachLibrary("libPlayFabMultiplayer.so", "", {linker::dlopen, jniLibDlsym, linker::dlclose_unlocked});
 
     activity = std::make_shared<MainActivity>();
     activityRef = vm.createGlobalReference(activity);
