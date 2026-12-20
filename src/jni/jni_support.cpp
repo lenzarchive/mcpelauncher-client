@@ -34,6 +34,7 @@
 #include "securerandom.h"
 #include "../settings.h"
 #include "../main.h"
+#include "../guest_call.h"
 #include <thread>
 #ifdef _WIN32
 #include <mcpelauncher/win32_jni.h>
@@ -222,6 +223,9 @@ void JniSupport::registerNatives(std::shared_ptr<FakeJni::JClass const> clazz,
             continue;
         }
 
+#ifdef _WIN32
+        cppSym = win32jni::wrapNativeMethod(cppSym, ent.sig);
+#endif
         javaEntries.push_back({(char*)ent.name, (char*)ent.sig, cppSym});
     }
 
@@ -266,9 +270,17 @@ void JniSupport::startGame(ANativeActivity_createFunc* activityOnCreate, void* g
 
     if(activityOnCreate != nullptr) {
         nativeActivity.callbacks = &nativeActivityCallbacks;
+#ifdef _WIN32
+        nativeActivity.vm = win32jni::wrapVm((JavaVM*)&vm);
+#else
         nativeActivity.vm = (JavaVM*)&vm;
+#endif
         nativeActivity.assetManager = (AAssetManager*)assetManager.get();
+#ifdef _WIN32
+        nativeActivity.env = win32jni::wrapEnv((JNIEnv*)&frame.getJniEnv());
+#else
         nativeActivity.env = (JNIEnv*)&frame.getJniEnv();
+#endif
         nativeActivity.internalDataPath = "/internal";
         nativeActivity.externalDataPath = "/external";
         nativeActivity.clazz = activityRef;
@@ -280,12 +292,12 @@ void JniSupport::startGame(ANativeActivity_createFunc* activityOnCreate, void* g
             registerThis->invoke(frame.getJniEnv(), activity.get());
 
         Log::trace("JniSupport", "Invoking ANativeActivity_onCreate\n");
-        activityOnCreate(&nativeActivity, nullptr, 0);
+        GUEST_CALL(activityOnCreate, &nativeActivity, 0, 0);
 
         Log::trace("JniSupport", "Invoking start activity callbacks\n");
-        nativeActivityCallbacks.onInputQueueCreated(&nativeActivity, inputQueue);
-        nativeActivityCallbacks.onStart(&nativeActivity);
-        nativeActivityCallbacks.onNativeWindowCreated(&nativeActivity, window);
+        GUEST_CALL(nativeActivityCallbacks.onInputQueueCreated, &nativeActivity, inputQueue);
+        GUEST_CALL(nativeActivityCallbacks.onStart, &nativeActivity);
+        GUEST_CALL(nativeActivityCallbacks.onNativeWindowCreated, &nativeActivity, window);
         // nativeActivityCallbacks.onResume(&nativeActivity);
     } else {
         auto GameActivity_register = (int (*)(JNIEnv *env) )linker::dlsym(game, "GameActivity_register");
@@ -458,9 +470,9 @@ void JniSupport::stopGame() {
         gameActivityCallbacks->onStop(gameActivity);
         gameActivityCallbacks->onDestroy(gameActivity);
     } else {
-        nativeActivityCallbacks.onPause(&nativeActivity);
-        nativeActivityCallbacks.onStop(&nativeActivity);
-        nativeActivityCallbacks.onDestroy(&nativeActivity);
+        GUEST_CALL(nativeActivityCallbacks.onPause, &nativeActivity);
+        GUEST_CALL(nativeActivityCallbacks.onStop, &nativeActivity);
+        GUEST_CALL(nativeActivityCallbacks.onDestroy, &nativeActivity);
     }
 
     Log::trace("JniSupport", "Waiting for looper clean up\n");

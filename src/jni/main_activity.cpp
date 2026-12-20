@@ -1,5 +1,6 @@
 #include "main_activity.h"
 #include "../settings.h"
+#include "../guest_call.h"
 
 #include <unistd.h>
 #ifdef _WIN32
@@ -278,7 +279,7 @@ std::shared_ptr<FakeJni::JIntArray> MainActivity::getImageData(std::shared_ptr<F
     std::stringstream s;
     s << f.rdbuf();
     auto buf = s.str();
-    auto image = stbi_load_from_memory((unsigned char*)buf.data(), buf.length(), &width, &height, &channels, 4);
+    auto image = reinterpret_cast<unsigned char*>(GUEST_CALL(stbi_load_from_memory, (unsigned char*)buf.data(), buf.length(), &width, &height, &channels, 4));
     if(!image)
         return 0;
     auto ret = std::make_shared<FakeJni::JIntArray>(2 + width * height);
@@ -288,7 +289,7 @@ std::shared_ptr<FakeJni::JIntArray> MainActivity::getImageData(std::shared_ptr<F
     for(int x = 0; x < width * height; x++) {
         (*ret)[2 + x] = (image[x * 4 + 2]) | (image[x * 4 + 1] << 8) | (image[x * 4 + 0] << 16) | (image[x * 4 + 3] << 24);
     }
-    stbi_image_free(image);
+    GUEST_CALL(stbi_image_free, image);
     return ret;
 }
 
