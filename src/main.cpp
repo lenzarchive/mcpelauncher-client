@@ -28,6 +28,7 @@
 #include <build_info.h>
 #include <mcpelauncher/patch_utils.h>
 #include <libc_shim.h>
+#include <libc_shim_abi.h>
 #include <mcpelauncher/linker.h>
 #include <minecraft/imported/android_symbols.h>
 #include "main.h"
@@ -122,6 +123,21 @@ static void saveOptions(properties::property_list& properties) {
 }
 
 void readOptions();
+
+#ifdef _WIN32
+extern "C" int __loader_android_get_application_target_sdk_version();
+
+static void patchLibdlSymbols(std::unordered_map<std::string, void*>& s) {
+    s["dlopen"] = shim::abi::wrap_fwd(+[](const char* f, int fl) -> void* { return linker::dlopen(f, fl); });
+    s["dlerror"] = shim::abi::wrap_fwd(+[]() -> char* { return linker::dlerror(); });
+    s["dlsym"] = shim::abi::wrap_fwd(+[](void* h, const char* n) -> void* { return linker::dlsym(h, n); });
+    s["dladdr"] = shim::abi::wrap_fwd(+[](const void* a, Dl_info* i) -> int { return linker::dladdr(a, i); });
+    s["dlclose"] = shim::abi::wrap_fwd(+[](void* h) -> int { return linker::dlclose(h); });
+    s["dl_iterate_phdr"] = shim::abi::wrap_fwd(+[](int (*cb)(dl_phdr_info*, size_t, void*), void* d) -> int { return linker::dl_iterate_phdr(cb, d); });
+    s["android_dlopen_ext"] = shim::abi::wrap_fwd(+[](const char* f, int fl, const android_dlextinfo* e) -> void* { return linker::dlopen_ext(f, fl, e); });
+    s["android_get_application_target_sdk_version"] = shim::abi::wrap_fwd(+[]() -> int { return __loader_android_get_application_target_sdk_version(); });
+}
+#endif
 
 int main(int argc, char* argv[]) {
     if(argc == 2 && argv[1][0] != '-') {
@@ -297,7 +313,11 @@ int main(int argc, char* argv[]) {
     }
 
     Log::trace("Launcher", "Loading android libraries");
+#ifdef _WIN32
+    linker::init(patchLibdlSymbols);
+#else
     linker::init();
+#endif
     Log::trace("Launcher", "linker loaded");
     auto windowManager = GameWindowManager::getManager();
 
