@@ -242,6 +242,18 @@ static void *jniLibDlsym(void *handle, const char *name) {
 #define jniLibDlsym linker::dlsym
 #endif
 
+void JniSupport::sendKeyDown(const GameActivityKeyEvent *event) {
+    GUEST_CALL(gameActivityCallbacks->onKeyDown, gameActivity, event);
+}
+
+void JniSupport::sendKeyUp(const GameActivityKeyEvent *event) {
+    GUEST_CALL(gameActivityCallbacks->onKeyUp, gameActivity, event);
+}
+
+void JniSupport::sendMotionEvent(const GameActivityMotionEvent *event) {
+    GUEST_CALL(gameActivityCallbacks->onTouchEvent, gameActivity, event);
+}
+
 void JniSupport::startGame(ANativeActivity_createFunc* activityOnCreate, void* game,
                            void* stbiLoadFromMemory, void* stbiImageFree) {
     FakeJni::LocalFrame frame(vm);
@@ -302,7 +314,7 @@ void JniSupport::startGame(ANativeActivity_createFunc* activityOnCreate, void* g
     } else {
         auto GameActivity_register = (int (*)(JNIEnv *env) )linker::dlsym(game, "GameActivity_register");
         if(GameActivity_register)
-            GameActivity_register(&frame.getJniEnv());
+            GUEST_CALL(GameActivity_register, GUEST_ENV(&frame.getJniEnv()));
         
         auto c = frame.getJniEnv().FindClass("com/google/androidgamesdk/Config");
         auto ctr = frame.getJniEnv().GetMethodID(c, "<init>", "()V");
@@ -310,7 +322,7 @@ void JniSupport::startGame(ANativeActivity_createFunc* activityOnCreate, void* g
     JNIEnv *env, jobject javaGameActivity, jstring internalDataDir,
     jstring obbDir, jstring externalDataDir, jobject jAssetMgr,
     jbyteArray savedState, jobject javaConfig))linker::dlsym(game, "Java_com_google_androidgamesdk_GameActivity_initializeNativeCode");
-        gameActivity = (GameActivity *) initNative(&frame.getJniEnv(), (jobject)(jnivm::Object*)activity.get(), frame.getJniEnv().NewStringUTF("/internal"), frame.getJniEnv().NewStringUTF("/obb"), frame.getJniEnv().NewStringUTF("/external"), (jobject)(jnivm::Object*)assetManager.get(), frame.getJniEnv().NewByteArray(0), frame.getJniEnv().NewObject(c, ctr));
+        gameActivity = (GameActivity *) GUEST_CALL(initNative, GUEST_ENV(&frame.getJniEnv()), (jobject)(jnivm::Object*)activity.get(), frame.getJniEnv().NewStringUTF("/internal"), frame.getJniEnv().NewStringUTF("/obb"), frame.getJniEnv().NewStringUTF("/external"), (jobject)(jnivm::Object*)assetManager.get(), frame.getJniEnv().NewByteArray(0), frame.getJniEnv().NewObject(c, ctr));
         gameActivityCallbacks = gameActivity->callbacks;
 
         auto gc = vm.findClass("com/google/androidgamesdk/GameActivity");
@@ -320,8 +332,8 @@ void JniSupport::startGame(ANativeActivity_createFunc* activityOnCreate, void* g
         textInputConnection = frame.getJniEnv().NewObject((jclass)(jnivm::Object*)ic.get(), ctr);
         connection->invoke(frame.getJniEnv(), activity.get(), (jlong)gameActivity, textInputConnection);
         Log::trace("JniSupport", "Invoking start activity callbacks\n");
-        gameActivityCallbacks->onStart(gameActivity);
-        gameActivityCallbacks->onNativeWindowCreated(gameActivity, window);
+        GUEST_CALL(gameActivityCallbacks->onStart, gameActivity);
+        GUEST_CALL(gameActivityCallbacks->onNativeWindowCreated, gameActivity, window);
     }
 
     std::shared_ptr<NetworkMonitor> network;
@@ -466,9 +478,9 @@ void JniSupport::stopGame() {
         nativeOnDestroy->invoke(frame.getJniEnv(), activity.get());
 
     if(isGameActivity) {
-        gameActivityCallbacks->onPause(gameActivity);
-        gameActivityCallbacks->onStop(gameActivity);
-        gameActivityCallbacks->onDestroy(gameActivity);
+        GUEST_CALL(gameActivityCallbacks->onPause, gameActivity);
+        GUEST_CALL(gameActivityCallbacks->onStop, gameActivity);
+        GUEST_CALL(gameActivityCallbacks->onDestroy, gameActivity);
     } else {
         GUEST_CALL(nativeActivityCallbacks.onPause, &nativeActivity);
         GUEST_CALL(nativeActivityCallbacks.onStop, &nativeActivity);

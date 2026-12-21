@@ -1,4 +1,5 @@
 #include "win_compat.h"
+#include "guest_call.h"
 #include <log.h>
 #ifndef _WIN32
 #include <dlfcn.h>
@@ -591,7 +592,7 @@ Hardware	: Qualcomm Technologies, Inc MSM8998
         V8SetFlagsFromString = (decltype(V8SetFlagsFromString))linker::dlsym(handle, "_ZN2v82V818SetFlagsFromStringEPKc");
         if(V8SetFlagsFromString) {
             Log::info("V8", "Applying v8-flags %s", v8Flags.get().data());
-            V8SetFlagsFromString(v8Flags.get().data(), v8Flags.get().size());
+            GUEST_CALL(V8SetFlagsFromString, v8Flags.get().data(), v8Flags.get().size());
         } else {
             Log::warn("V8", "Couldn't apply v8-flags %s to the game", v8Flags.get().data());
         }
@@ -599,11 +600,11 @@ Hardware	: Qualcomm Technologies, Inc MSM8998
     if(webrtcdebug.get()) {
         void (*LogToDebug)(int servity) = (decltype(LogToDebug))linker::dlsym(handle, "_ZN3rtc10LogMessage10LogToDebugENS_15LoggingSeverityE");
         if(LogToDebug) {
-            LogToDebug(0);
+            GUEST_CALL(LogToDebug, 0);
         }
         void (*SetLogToStderr)(bool on) = (decltype(SetLogToStderr))linker::dlsym(handle, "_ZN3rtc10LogMessage14SetLogToStderrEb");
         if(SetLogToStderr) {
-            SetLogToStderr(true);
+            GUEST_CALL(SetLogToStderr, true);
         }
     }
     bool (*isAndroidTrial)() = (decltype(isAndroidTrial))linker::dlsym(handle, "Java_com_mojang_minecraftpe_MainActivity_isAndroidTrial");
@@ -611,19 +612,19 @@ Hardware	: Qualcomm Technologies, Inc MSM8998
     bool (*isAndroidAmazon)() = (decltype(isAndroidAmazon))linker::dlsym(handle, "Java_com_mojang_minecraftpe_MainActivity_isAndroidAmazon");
     bool (*isEduMode)() = (decltype(isEduMode))linker::dlsym(handle, "Java_com_mojang_minecraftpe_MainActivity_isEduMode");
 
-    if(isAndroidTrial && isAndroidTrial()) {
+    if(isAndroidTrial && GUEST_BOOL(isAndroidTrial)) {
         Log::info("Launcher", "Detected Trial build");
     }
-    if(isAndroidChromebook && isAndroidChromebook()) {
+    if(isAndroidChromebook && GUEST_BOOL(isAndroidChromebook)) {
         Log::info("Launcher", "Detected Chromebook build");
     }
-    if(isAndroidAmazon && isAndroidAmazon()) {
+    if(isAndroidAmazon && GUEST_BOOL(isAndroidAmazon)) {
         Log::info("Launcher", "Detected Amazon build");
     }
-    if(isEduMode && isEduMode()) {
+    if(isEduMode && GUEST_BOOL(isEduMode)) {
         Log::info("Launcher", "Detected Education build");
     }
-    if(freeOnly.get() && !(isAndroidTrial && isAndroidTrial()) && !(isAndroidAmazon && isAndroidAmazon()) && !(isEduMode && isEduMode())) {
+    if(freeOnly.get() && !(isAndroidTrial && GUEST_BOOL(isAndroidTrial)) && !(isAndroidAmazon && GUEST_BOOL(isAndroidAmazon)) && !(isEduMode && GUEST_BOOL(isEduMode))) {
         Log::error("Launcher", "Something went wrong");
         return 1;
     }

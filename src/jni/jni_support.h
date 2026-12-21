@@ -81,17 +81,11 @@ public:
 
     void setLastChar(FakeJni::JInt sym);
 
-    void sendKeyDown(const GameActivityKeyEvent *event) {
-        gameActivityCallbacks->onKeyDown(gameActivity, event);
-    }
+    void sendKeyDown(const GameActivityKeyEvent *event);
 
-    void sendKeyUp(const GameActivityKeyEvent *event) {
-        gameActivityCallbacks->onKeyUp(gameActivity, event);
-    }
+    void sendKeyUp(const GameActivityKeyEvent *event);
 
-    void sendMotionEvent(const GameActivityMotionEvent *event) {
-        gameActivityCallbacks->onTouchEvent(gameActivity, event);
-    }
+    void sendMotionEvent(const GameActivityMotionEvent *event);
 
     bool isGameActivityVersion() {
         return isGameActivity;
