@@ -9,7 +9,7 @@
 
 #ifdef _WIN32
 #include <winsock2.h>
-#define poll(fds, n, t) WSAPoll(fds, n, t)
+#include <io.h>
 #else
 #include <sys/poll.h>
 #endif
@@ -22,6 +22,31 @@
 
 JniSupport *FakeLooper::jniSupport;
 thread_local std::unique_ptr<FakeLooper> FakeLooper::currentLooper;
+
+static int pollLooperFd(int fd, int events) {
+#ifdef _WIN32
+    int type = 0;
+    int len = sizeof(type);
+    if(fd >= 3 && getsockopt((SOCKET)(unsigned)fd, SOL_SOCKET, SO_TYPE, (char *)&type, &len) == 0) {
+        WSAPOLLFD p = {(SOCKET)(unsigned)fd, 0, 0};
+        if(events & ALOOPER_EVENT_INPUT)
+            p.events |= POLLRDNORM;
+        if(events & ALOOPER_EVENT_OUTPUT)
+            p.events |= POLLWRNORM;
+        if(WSAPoll(&p, 1, 0) <= 0)
+            return 0;
+        return ((p.revents & POLLRDNORM) ? ALOOPER_EVENT_INPUT : 0) | ((p.revents & POLLWRNORM) ? ALOOPER_EVENT_OUTPUT : 0) |
+               ((p.revents & POLLERR) ? ALOOPER_EVENT_ERROR : 0) | ((p.revents & POLLHUP) ? ALOOPER_EVENT_HANGUP : 0);
+    }
+    DWORD available = 0;
+    if(!PeekNamedPipe((HANDLE)_get_osfhandle(fd), nullptr, 0, nullptr, &available, nullptr))
+        return ALOOPER_EVENT_ERROR;
+    return available > 0 ? (events & ALOOPER_EVENT_INPUT) : 0;
+#else
+    pollfd f = {fd, (short)events, 0};
+    return poll(&f, 1, 0) > 0 ? f.revents : 0;
+#endif
+}
 
 void FakeLooper::initWindow() {
     if(!currentLooper) {
@@ -145,17 +170,15 @@ int FakeLooper::pollAll(int timeoutMillis, int *outFd, int *outEvents, void **ou
     bool hasCallback = false;
     
     for(auto&& androidEvent : androidEvents) {
-        pollfd f;
-        f.fd = androidEvent.fd;
-        f.events = androidEvent.events;
-        if(poll(&f, 1, 0) > 0) {
+        int revents = pollLooperFd(androidEvent.fd, androidEvent.events);
+        if(revents != 0) {
             if(androidEvent.callback) {
                 hasCallback = true;
                 androidEvent.callback(androidEvent.fd, androidEvent.events, androidEvent.data);
             } else {
                 androidEvent.fill(outFd, outData);
                 if(outEvents)
-                    *outEvents = f.revents;
+                    *outEvents = revents;
                 return androidEvent.ident;
             }
         }
