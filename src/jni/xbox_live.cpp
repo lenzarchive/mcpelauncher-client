@@ -11,8 +11,12 @@ std::shared_ptr<FakeJni::JString> XboxInterop::getLocalStoragePath(std::shared_p
 
 std::shared_ptr<FakeJni::JString> XboxInterop::readConfigFile(std::shared_ptr<Context> context) {
     std::string str;
-    if(!FileUtil::readFile(PathHelper::findGameFile("assets/xboxservices.config"), str))
+    auto path = PathHelper::findGameFile("assets/xboxservices.config");
+    Log::info("XboxInterop", "ReadConfigFile: reading %s", path.c_str());
+    bool ok = FileUtil::readFile(path, str);
+    if(!ok)
         str = "{}";
+    Log::info("XboxInterop", "ReadConfigFile: ok=%i size=%i", (int)ok, (int)str.size());
     return std::make_shared<FakeJni::JString>(str);
 }
 
