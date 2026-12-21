@@ -134,7 +134,13 @@ static void patchLibdlSymbols(std::unordered_map<std::string, void*>& s) {
     s["dlsym"] = shim::abi::wrap_fwd(+[](void* h, const char* n) -> void* { return linker::dlsym(h, n); });
     s["dladdr"] = shim::abi::wrap_fwd(+[](const void* a, Dl_info* i) -> int { return linker::dladdr(a, i); });
     s["dlclose"] = shim::abi::wrap_fwd(+[](void* h) -> int { return linker::dlclose(h); });
-    s["dl_iterate_phdr"] = shim::abi::wrap_fwd(+[](int (*cb)(dl_phdr_info*, size_t, void*), void* d) -> int { return linker::dl_iterate_phdr(cb, d); });
+    s["dl_iterate_phdr"] = shim::abi::wrap_fwd(+[](void* cb, void* d) -> int {
+        std::pair<void*, void*> guest{cb, d};
+        return linker::dl_iterate_phdr(+[](dl_phdr_info* i, size_t n, void* p) -> int {
+            auto g = static_cast<std::pair<void*, void*>*>(p);
+            return reinterpret_cast<int(SHIM_SYSV_ABI*)(dl_phdr_info*, size_t, void*)>(g->first)(i, n, g->second);
+        }, &guest);
+    });
     s["android_dlopen_ext"] = shim::abi::wrap_fwd(+[](const char* f, int fl, const android_dlextinfo* e) -> void* { return linker::dlopen_ext(f, fl, e); });
     s["android_get_application_target_sdk_version"] = shim::abi::wrap_fwd(+[]() -> int { return __loader_android_get_application_target_sdk_version(); });
 }
