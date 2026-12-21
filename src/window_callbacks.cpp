@@ -1,5 +1,6 @@
 #include "window_callbacks.h"
 #include "symbols.h"
+#include "guest_call.h"
 
 #include <mcpelauncher/minecraft_version.h>
 #include <game_window_manager.h>
@@ -162,7 +163,7 @@ void WindowCallbacks::onMouseButton(double x, double y, int btn, MouseButtonActi
             return onKeyboard((KeyCode)btn, action == MouseButtonAction::PRESS ? KeyAction::PRESS : KeyAction::RELEASE, 0);
         }
         if(useDirectMouseInput)
-            Mouse::feed((char)btn, (char)(action == MouseButtonAction::PRESS ? 1 : 0), (short)x, (short)(y - menubarsize), 0, 0);
+            GUEST_CALL(Mouse::feed, (char)btn, (char)(action == MouseButtonAction::PRESS ? 1 : 0), (short)x, (short)(y - menubarsize), 0, 0);
         else if(!jniSupport.isGameActivityVersion()) {
             if(action == MouseButtonAction::PRESS) {
                 buttonState |= mapMouseButtonToAndroid(btn);
@@ -211,7 +212,7 @@ void WindowCallbacks::onMousePosition(double x, double y) {
             return;
         }
         if(useDirectMouseInput)
-            Mouse::feed(0, 0, (short)x, (short)(y - menubarsize), 0, 0);
+            GUEST_CALL(Mouse::feed, 0, 0, (short)x, (short)(y - menubarsize), 0, 0);
         else if(jniSupport.isGameActivityVersion()) {
             sendMouseEvent(AINPUT_SOURCE_MOUSE, 0, AMOTION_EVENT_ACTION_HOVER_MOVE, buttonState, x, y - menubarsize, 0);
         } else
@@ -230,7 +231,7 @@ void WindowCallbacks::onMouseRelativePosition(double x, double y) {
             mousePositionCallbacksLock.unlock();
         }
         if(useDirectMouseInput)
-            Mouse::feed(0, 0, 0, 0, (short)x, (short)y);
+            GUEST_CALL(Mouse::feed, 0, 0, 0, 0, (short)x, (short)y);
         else if(jniSupport.isGameActivityVersion()) {
             GameActivityMotionEvent event = {};
             sendMouseEvent(AINPUT_SOURCE_MOUSE_RELATIVE, 0, AMOTION_EVENT_ACTION_HOVER_MOVE, buttonState, x, y, 0);
@@ -266,7 +267,7 @@ void WindowCallbacks::onMouseScroll(double x, double y, double dx, double dy) {
         signed char cdy = (signed char)std::max(std::min(dy * 127.0, 127.0), -127.0);
 #endif
         if(useDirectMouseInput)
-            Mouse::feed(4, (char&)cdy, 0, 0, (short)x, (short)y - menubarsize);
+            GUEST_CALL(Mouse::feed, 4, (char&)cdy, 0, 0, (short)x, (short)y - menubarsize);
         else if(jniSupport.isGameActivityVersion())
             sendMouseEvent(AINPUT_SOURCE_MOUSE, 0, AMOTION_EVENT_ACTION_SCROLL, buttonState, x, y - menubarsize, cdy);
         else
