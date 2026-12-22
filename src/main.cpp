@@ -129,17 +129,27 @@ void readOptions();
 extern "C" int __loader_android_get_application_target_sdk_version();
 
 static void patchLibdlSymbols(std::unordered_map<std::string, void*>& s) {
-    s["dlopen"] = shim::abi::wrap_fwd(+[](const char* f, int fl) -> void* { return linker::dlopen(f, fl); });
+    s["dlopen"] = shim::abi::wrap_fwd(+[](const char* f, int fl) -> void* {
+        void* r = linker::dlopen(f, fl);
+        if(getenv("MCPELAUNCHER_TRACE_COMPAT")) Log::info("Trace/Dl", "dlopen %s -> %p", f ? f : "(null)", r);
+        return r;
+    });
     s["dlerror"] = shim::abi::wrap_fwd(+[]() -> char* { return linker::dlerror(); });
-    s["dlsym"] = shim::abi::wrap_fwd(+[](void* h, const char* n) -> void* { return linker::dlsym(h, n); });
+    s["dlsym"] = shim::abi::wrap_fwd(+[](void* h, const char* n) -> void* {
+        void* r = linker::dlsym(h, n);
+        if(getenv("MCPELAUNCHER_TRACE_COMPAT")) Log::info("Trace/Dl", "dlsym %p %s -> %p", h, n ? n : "(null)", r);
+        return r;
+    });
     s["dladdr"] = shim::abi::wrap_fwd(+[](const void* a, Dl_info* i) -> int { return linker::dladdr(a, i); });
     s["dlclose"] = shim::abi::wrap_fwd(+[](void* h) -> int { return linker::dlclose(h); });
     s["dl_iterate_phdr"] = shim::abi::wrap_fwd(+[](void* cb, void* d) -> int {
         std::pair<void*, void*> guest{cb, d};
-        return linker::dl_iterate_phdr(+[](dl_phdr_info* i, size_t n, void* p) -> int {
+        int r = linker::dl_iterate_phdr(+[](dl_phdr_info* i, size_t n, void* p) -> int {
             auto g = static_cast<std::pair<void*, void*>*>(p);
             return reinterpret_cast<int(SHIM_SYSV_ABI*)(dl_phdr_info*, size_t, void*)>(g->first)(i, n, g->second);
         }, &guest);
+        if(getenv("MCPELAUNCHER_TRACE_COMPAT")) Log::info("Trace/Dl", "dl_iterate_phdr -> %d", r);
+        return r;
     });
     s["android_dlopen_ext"] = shim::abi::wrap_fwd(+[](const char* f, int fl, const android_dlextinfo* e) -> void* { return linker::dlopen_ext(f, fl, e); });
     s["android_get_application_target_sdk_version"] = shim::abi::wrap_fwd(+[]() -> int { return __loader_android_get_application_target_sdk_version(); });
