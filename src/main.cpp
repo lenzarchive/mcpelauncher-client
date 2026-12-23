@@ -136,7 +136,7 @@ static void patchLibdlSymbols(std::unordered_map<std::string, void*>& s) {
     });
     s["dlerror"] = shim::abi::wrap_fwd(+[]() -> char* { return linker::dlerror(); });
     s["dlsym"] = shim::abi::wrap_fwd(+[](void* h, const char* n) -> void* {
-        void* r = linker::dlsym(h, n);
+        void* r = linker::dlsym(h == RTLD_NEXT ? linker::dlopen("libdl.so", 0) : h, n);
         if(getenv("MCPELAUNCHER_TRACE_COMPAT")) Log::info("Trace/Dl", "dlsym %p %s -> %p", h, n ? n : "(null)", r);
         return r;
     });
