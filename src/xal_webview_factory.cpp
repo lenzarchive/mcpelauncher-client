@@ -2,7 +2,12 @@
 
 #include <stdexcept>
 
-#if defined(XAL_WEBVIEW_USE_QT)
+#if defined(_WIN32)
+#include "xal_webview_win.h"
+std::unique_ptr<XalWebView> XalWebViewFactory::createXalWebView() {
+    return std::unique_ptr<XalWebView>(new XalWebViewWin());
+}
+#elif defined(XAL_WEBVIEW_USE_QT)
 #include "xal_webview_qt.h"
 std::unique_ptr<XalWebView> XalWebViewFactory::createXalWebView() {
     return std::unique_ptr<XalWebView>(new XalWebViewQt());

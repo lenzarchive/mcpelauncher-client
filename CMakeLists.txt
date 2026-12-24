@@ -55,6 +55,10 @@ if (NOT USE_SDL3_AUDIO)
     endif()
 endif()
 
+if (WIN32)
+    target_sources(mcpelauncher-client PRIVATE src/xal_webview_win.cpp src/xal_webview_win.h)
+endif()
+
 option(XAL_WEBVIEW_USE_CLI "use cli for login to xboxlive" OFF)
 if (XAL_WEBVIEW_USE_CLI)
     target_sources(mcpelauncher-client PRIVATE src/xal_webview_cli.cpp src/xal_webview_cli.h)
