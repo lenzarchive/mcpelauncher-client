@@ -10,6 +10,7 @@
 #include <android/compat.h>
 #include <jni.h>
 #include "fake_assetmanager.h"
+#include <mcpelauncher/path_helper.h>
 
 struct AAsset {
     std::string buffer;
@@ -30,6 +31,18 @@ FakeAssetManager::FakeAssetManager(std::string rootDir) {
 
 namespace fake_assetmanager {
 
+static std::string resolveAssetPath(const std::string &rootDir, const char *filename) {
+#ifdef _WIN32
+    const char *rest = strncmp(filename, "assets/", 7) == 0 ? filename + 7 : filename;
+    if(rest[0] && rest[1] == ':') {
+        std::string path = rest;
+        if(path.rfind(PathHelper::getPrimaryDataDirectory(), 0) == 0 && path.find("/../") == std::string::npos && path.find('\\') == std::string::npos)
+            return path;
+    }
+#endif
+    return rootDir + filename;
+}
+
 AAssetManager *AAssetManager_fromJava(JNIEnv *env, jobject javaAssetManager) {
     return (AAssetManager *)javaAssetManager;
 }
@@ -44,7 +57,7 @@ AAsset *AAssetManager_open(FakeAssetManager *amgr, const char *filename, int mod
     }
 
     if(filename[0] != '/') {
-        fullPath = amgr->rootDir + filename;
+        fullPath = resolveAssetPath(amgr->rootDir, filename);
     } else {
         // Ignore full paths, the game tries to open user data files with the AAssetManager
         return nullptr;

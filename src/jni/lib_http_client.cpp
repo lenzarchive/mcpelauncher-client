@@ -4,6 +4,7 @@
 #include <curl/curl.h>
 #include "curl_ca.h"
 #include <thread>
+#include <chrono>
 
 using namespace std::placeholders;
 
@@ -154,6 +155,16 @@ void HttpClientRequest::doRequestAsync(FakeJni::JLong sourceCall) {
                 return;
             }
             auto ret = curl_easy_perform(curl);
+            for(int attempt = 1; attempt <= 2 && method == "GET" && (ret == CURLE_SSL_CONNECT_ERROR || ret == CURLE_RECV_ERROR || ret == CURLE_GOT_NOTHING || ret == CURLE_COULDNT_CONNECT); attempt++) {
+                curl_off_t received = 0;
+                curl_easy_getinfo(curl, CURLINFO_SIZE_DOWNLOAD_T, &received);
+                if(received != 0)
+                    break;
+                headers.clear();
+                response.clear();
+                std::this_thread::sleep_for(std::chrono::milliseconds(300 * attempt));
+                ret = curl_easy_perform(curl);
+            }
             long response_code;
             curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response_code);
             anotherme = nullptr; // Clear the shared pointer to avoid dangling reference
