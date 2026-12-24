@@ -3,6 +3,7 @@
 #include <log.h>
 #include <curl/curl.h>
 #include "curl_ca.h"
+#include "log_redact.h"
 #include <thread>
 #include <chrono>
 
@@ -44,7 +45,7 @@ std::shared_ptr<HttpClientRequest> HttpClientRequest::createClientRequest() {
 
 void HttpClientRequest::setHttpUrl(std::shared_ptr<FakeJni::JString> url) {
 #ifndef NDEBUG
-    Log::trace("HttpClient", "URL: %s", url->asStdString().c_str());
+    Log::trace("HttpClient", "URL: %s", redactUrl(url->asStdString()).c_str());
 #endif
     curl_easy_setopt(curl, CURLOPT_URL, url->asStdString().c_str());
 }
@@ -135,7 +136,7 @@ void HttpClientRequest::setHttpMethodAndBody2(std::shared_ptr<FakeJni::JString> 
 
 void HttpClientRequest::setHttpHeader(std::shared_ptr<FakeJni::JString> name, std::shared_ptr<FakeJni::JString> value) {
 #ifndef NDEBUG
-    Log::trace("HttpClient", "setHttpHeader called, name: %s, value: %s", name->asStdString().c_str(), value->asStdString().c_str());
+    Log::trace("HttpClient", "setHttpHeader called, name: %s, value: %s", name->asStdString().c_str(), redactHeader(name->asStdString(), value->asStdString()).c_str());
 #endif
     header = curl_slist_append(header, (name->asStdString() + ": " + value->asStdString()).c_str());
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, header);

@@ -3,6 +3,7 @@
 #include <log.h>
 #include <curl/curl.h>
 #include "curl_ca.h"
+#include "log_redact.h"
 #include <thread>
 #include <unistd.h>
 #ifdef _WIN32
@@ -67,7 +68,7 @@ HttpClientWebSocket::~HttpClientWebSocket() {
 
 void HttpClientWebSocket::connect(std::shared_ptr<FakeJni::JString> url, std::shared_ptr<FakeJni::JString> wst) {
 #ifndef NDEBUG
-    Log::trace("HttpClientWebSocket", "connect called, url: %s, wst: %s", url->asStdString().c_str(), wst->asStdString().c_str());
+    Log::trace("HttpClientWebSocket", "connect called, url: %s", redactUrl(url->asStdString()).c_str());
 #endif
     std::thread([=]() {
 #ifdef ENABLE_WEBSOCKETS
@@ -158,7 +159,7 @@ void HttpClientWebSocket::connect(std::shared_ptr<FakeJni::JString> url, std::sh
 
 void HttpClientWebSocket::addHeader(std::shared_ptr<FakeJni::JString> name, std::shared_ptr<FakeJni::JString> value) {
 #ifndef NDEBUG
-    Log::trace("HttpClientWebSocket", "addHeader called, name: %s, value: %s", name->asStdString().c_str(), value->asStdString().c_str());
+    Log::trace("HttpClientWebSocket", "addHeader called, name: %s, value: %s", name->asStdString().c_str(), redactHeader(name->asStdString(), value->asStdString()).c_str());
 #endif
     header = curl_slist_append(header, (name->asStdString() + ": " + value->asStdString()).c_str());
 }
