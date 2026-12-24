@@ -2,6 +2,7 @@
 #include "../util.h"
 #include <log.h>
 #include <curl/curl.h>
+#include "curl_ca.h"
 #include <thread>
 
 using namespace std::placeholders;
@@ -19,6 +20,7 @@ bool slist_contains(struct curl_slist *list, const char *str) {
 
 HttpClientRequest::HttpClientRequest() {
     curl = curl_easy_init();
+    useBundledCa(curl);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, this);
     // Fallback if neither setHttpMethodAndBody or setHttpMethodAndBody2 has been called
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, HttpClientRequest::write_callback_wrapper_old);
@@ -167,6 +169,7 @@ void HttpClientRequest::doRequestAsync(FakeJni::JLong sourceCall) {
                 auto method = getClass().getMethod("(JLcom/xbox/httpclient/HttpClientResponse;)V", "OnRequestCompleted");
                 method->invoke(frame.getJniEnv(), this, sourceCall, frame.getJniEnv().createLocalReference(std::make_shared<HttpClientResponse>(sourceCall, response_code, response, headers)));
             } else {
+                Log::error("HttpClient", "curl failed: %d %s", (int)ret, curl_easy_strerror(ret));
                 // Detect if https://github.com/microsoft/libHttpClient/commit/bea2069547e6d480342476cf328b651584e2ada5 is compiled into the binary
                 if(NetworkObserver::getDescriptor()->getMethod("(Ljava/lang/String;)V", "Log")) {
                     auto method = getClass().getMethod("(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V", "OnRequestFailed");

@@ -2,6 +2,7 @@
 #include "../util.h"
 #include <log.h>
 #include <curl/curl.h>
+#include "curl_ca.h"
 #include <thread>
 #include <unistd.h>
 #ifdef _WIN32
@@ -51,6 +52,7 @@ HttpClientWebSocket::HttpClientWebSocket(FakeJni::JLong owner) {
 
 #ifdef ENABLE_WEBSOCKETS
     curl = curl_easy_init();
+    useBundledCa(curl);
     curl_easy_setopt(curl, CURLOPT_CONNECT_ONLY, 2L);
 #endif
 
